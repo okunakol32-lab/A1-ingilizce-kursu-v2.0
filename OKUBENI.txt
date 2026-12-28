@@ -1,0 +1,45 @@
+A1 İNGİLİZCE KURSU
+
+Önce ZIP dosyasını bir klasöre çıkar.
+
+HIZLI DENEME (Windows)
+  index.html dosyasına çift tıkla. İnternet gerekmez.
+
+WINDOWS'A UYGULAMA OLARAK KURMA
+  1. BASLAT.bat dosyasına çift tıkla (Python kurulu olmalı).
+  2. Edge veya Chrome'da adres çubuğundaki "Uygulamayı yükle" simgesine bas.
+  3. İlk açılıştan sonra sunucu kapalıyken de çalışır.
+
+ANDROID'E KURMA
+  Kurulum için dosyaların bir kez HTTPS adresinden açılması gerekir.
+  1. Klasörü ücretsiz bir statik barındırmaya yükle (GitHub Pages veya Netlify Drop).
+  2. Verilen adresi telefonda Chrome ile aç.
+  3. Menü (üç nokta) > "Ana ekrana ekle" veya "Uygulamayı yükle".
+  4. Bundan sonra internetsiz çalışır.
+
+CANLI ÖĞRETMEN (internet gerekir)
+  1. aistudio.google.com adresinden ücretsiz Gemini API anahtarı al.
+  2. Uygulamada Öğretmen sekmesine yapıştırıp Kaydet'e bas.
+  3. Mikrofon için uygulamayı Chrome ile, HTTPS adresinden veya
+     BASLAT.bat (localhost) ile aç. index.html'i çift tıklayarak açınca
+     mikrofon çalışmayabilir.
+
+SÜRÜM 2.0
+  Sessiz mod: üstteki Sesli/Sessiz düğmesi ses ve mikrofonu kapatır.
+  Bildirimler: varsayılan kapalı; Ayarlar'dan açılır. Uygulama açık veya
+  arka plandayken gelir. Kapalıyken hatırlatma için Ayarlar'daki takvim
+  dosyasını (.ics) takvimine aktar.
+
+GÜNCELLEME
+  Eski dosyaların üzerine yenilerini kopyala (veya siteye yeniden yükle),
+  uygulamayı açıp kapat, sonra tekrar aç. İlerlemen korunur.
+
+SES
+  Sesli okuma cihazdaki İngilizce sesi kullanır.
+  Android: Ayarlar'da "Metin okuma" bölümünden İngilizce ses verisini indir.
+  Windows: Ayarlar > Zaman ve dil > Konuşma > Ses ekle > English.
+
+NOT
+  İlerleme bu tarayıcıda saklanır. index.html, localhost ve internet adresi
+  ayrı kayıt tutar; hep aynı yoldan aç. Tarayıcı verisini silersen ilerleme de silinir.
+  Dosyaları değiştirirsen sw.js içindeki sürüm numarasını artır.
