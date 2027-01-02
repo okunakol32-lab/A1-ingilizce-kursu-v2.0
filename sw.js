@@ -1,5 +1,5 @@
 /* Dosyaları değiştirirsen sürüm numarasını artır. */
-const CACHE = 'a1-kurs-v6';
+const CACHE = 'a1-kurs-v7';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'chat.js', 'v2.js', 'v3.js', 'examples.js', 'lessons.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
