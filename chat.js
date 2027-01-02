@@ -3,6 +3,7 @@
    app.js'ten önce yüklenir; app.js'teki yardımcıları yalnızca çalışma anında kullanır. */
 const GKEY = 'a1kurs.gemini';
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash'];
+const DEFAULT_MODEL = 'gemini-3.8-flash';
 /* Model bulunamazsa sırayla denenir. Son ad, ilk ikisi tamamen kapanırsa diye güvenlik yedeği. */
 const FALLBACKS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
 let isLoading = false;
@@ -144,6 +145,7 @@ async function geminiText(system, contents, schema) {
     setLoading(false);
   }
 }
+async function geminiJson(system, contents, schema) {
   const text = await geminiText(system, contents, schema);
   let out = null;
   try { out = JSON.parse(text); } catch (e) { /* düz metin */ }
