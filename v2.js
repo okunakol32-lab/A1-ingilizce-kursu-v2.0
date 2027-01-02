@@ -16,20 +16,23 @@ const DIALOG_SOUNDS = [
 /* ---------- Tarih ve SRS ---------- */
 const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function dayAfter(n) { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); }
-const SRS_STEPS = [1, 3, 7, 14, 30, 60];
+const SRS_STEPS = [1, 3, 7, 14];
 /* Doğru ve zamanı gelmişse aralık büyür; yanlışsa başa döner ve yarın gelir.
    Zamanı gelmeden yapılan doğru cevap aralığı büyütmez. */
 function srsGrade(word, ok, slow) {
   const c = S.srs[word];
   if (!ok) S.srs[word] = { box: 0, due: dayAfter(1) };
-  else if (!c) S.srs[word] = { box: slow ? 0 : 1, due: dayAfter(slow ? 1 : 3) };
+  else if (!c) S.srs[word] = { box: 0, due: dayAfter(1) };
   else if (c.due <= isoDay()) {
-    const box = slow ? c.box : Math.min(SRS_STEPS.length - 1, c.box + 1);
+    const box = Math.min(SRS_STEPS.length - 1, slow ? c.box : c.box + 1);
     S.srs[word] = { box, due: dayAfter(SRS_STEPS[box]) };
   }
 }
 const isDue = w => !!S.srs[w] && S.srs[w].due <= isoDay();
-const openWords = () => reviewLessons().flatMap(L => L.words.map((w, i) => ({ L, i, w })));
+const openWords = () => [
+  ...reviewLessons().flatMap(L => L.words.map((w, i) => ({ id: `w-${L.id}-${i}`, w }))),
+  ...customEntries().filter(e => S.srs[e.en] || S.hard[e.en] || S.fav[e.en]).map(e => ({ id: 'd-' + encodeURIComponent(dkey(e.en)), w: [e.en, e.sound, e.tr] }))
+];
 /* Önce zamanı gelenler (en zayıf ve en eski önce) */
 const dueWords = () => openWords().filter(x => isDue(x.w[0]))
   .sort((a, b) => S.srs[a.w[0]].box - S.srs[b.w[0]].box || S.srs[a.w[0]].due.localeCompare(S.srs[b.w[0]].due));
@@ -37,6 +40,11 @@ const dueWords = () => openWords().filter(x => isDue(x.w[0]))
 /* ---------- Yazılı soru kutusu (#ask/w-ders-sıra veya q-ders-sıra) ---------- */
 const blanks = () => reviewLessons().flatMap(L => L.quiz.map((q, i) => ({ L, i, q })).filter(x => x.q[1].includes('___')));
 function askItem(id) {
+  if (String(id).startsWith('d-')) {
+    let k = ''; try { k = decodeURIComponent(id.slice(2)); } catch (e) { return null; }
+    const d = dict[k];
+    return d ? { id, word: d.en, q: `“${d.tr}” İngilizcede nasıl yazılır?`, answer: d.en, hint: d.sound, say: d.en } : null;
+  }
   const [kind, l, i] = (id || '').split('-');
   const L = LESSONS[l - 1];
   if (!L || !unlocked(L.id)) return null;
@@ -45,14 +53,13 @@ function askItem(id) {
   return null;
 }
 function nextAskId(skip) {
-  const due = dueWords().map(x => `w-${x.L.id}-${x.i}`).filter(id => id !== skip);
+  const due = dueWords().map(x => x.id).filter(id => id !== skip);
   if (due.length) return due[0];
   const b = blanks();
   if (b.length && Math.random() < 0.3) { const x = shuffle(b)[0]; return `q-${x.L.id}-${x.i}`; }
   const all = openWords();
   const fresh = all.filter(x => !S.srs[x.w[0]]);
-  const x = shuffle(fresh.length ? fresh : all)[0];
-  return `w-${x.L.id}-${x.i}`;
+  return shuffle(fresh.length ? fresh : all)[0].id;
 }
 const typed = (id, label) => `<input type="text" id="${id}" lang="en" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${label}" placeholder="${label}">`;
 function viewAsk(id) {
@@ -90,7 +97,7 @@ function viewDictation(lessonId) {
   let i = 0, right = 0;
   const run = () => {
     if (i >= list.length) {
-      app.innerHTML = `<h1>Dinle & Yaz</h1><div class="card"><h3>Bitti 👏</h3><p>${right}/${list.length} doğru.</p><button class="pri wide" id="re">Yeni dikte</button><a class="btn wide" href="#home">Ders haritası</a></div>`;
+      app.innerHTML = `<h1>Dinle & Yaz</h1><div class="card"><h3>Bitti 👏</h3><p>${right}/${list.length} doğru.</p><button class="pri wide" id="re">Yeni dikte</button><a class="btn wide" href="#lessons">Ders haritası</a></div>`;
       $('#re').onclick = () => viewDictation(lessonId);
       return;
     }
@@ -142,31 +149,42 @@ function toggleMode() {
   toast(S.silent ? 'Sessiz mod: ses ve mikrofon kapalı.' : 'Sesli mod açık.');
 }
 
-/* ---------- Bildirimler ---------- */
+/* ---------- Bildirimler: günde en fazla 1 kez ---------- */
 const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator && location.protocol.startsWith('http');
-async function sendNotification() {
-  const reg = await navigator.serviceWorker.ready;
-  const it = askItem(nextAskId());
-  await reg.showNotification('A1 İngilizce · küçük bir soru', { body: it.q, tag: 'a1-soru', icon: 'icon-192.png', silent: true, data: { hash: '#ask/' + it.id } });
-}
 const minutes = t => +t.slice(0, 2) * 60 + +t.slice(3);
-let notifying = false;
-/* Yalnızca seçilen saatte (en fazla 30 dk gecikmeyle) ve günde bir kez. Kaçanlar birikmez. */
+/* Service worker localStorage okuyamaz: gereken bilgiyi Cache Storage'a kopyalarız */
+let mirrorQueue = Promise.resolve();
+function mirrorForSW() {
+  if (!('caches' in window) || !location.protocol.startsWith('http')) return mirrorQueue;
+  const pick = [...dueWords().map(x => x.w[0]), ...Object.keys(S.hard)];
+  const data = { on: S.notify.on, time: S.notify.times[0], words: [...new Set(pick.length ? pick : openWords().map(x => x.w[0]))].slice(0, 20) };
+  mirrorQueue = mirrorQueue.then(() => caches.open('a1data')).then(c => c.put('notify.json', new Response(JSON.stringify(data)))).catch(e => console.error(e));
+  return mirrorQueue;
+}
+async function askWorker(test) {
+  await mirrorForSW();
+  const reg = await navigator.serviceWorker.ready;
+  reg.active.postMessage({ type: 'notify', test });
+}
+/* Seçilen saatte (en fazla 30 dk gecikmeyle) service worker'ı dürter */
 async function checkNotifications() {
   const n = S.notify;
-  if (notifying || !n.on || !canNotify() || Notification.permission !== 'granted' || quiz) return;
-  const now = new Date(), today = isoDay(now), m = now.getHours() * 60 + now.getMinutes();
-  if (n.day !== today) { n.day = today; n.sent = []; }
-  const slot = n.times.find(t => !n.sent.includes(t) && m >= minutes(t) && m - minutes(t) <= 30);
-  if (!slot) return;
-  notifying = true;
-  n.sent.push(slot); save();
-  try { await sendNotification(); } catch (e) { /* bildirim gösterilemedi; aynı saat tekrar denenmez */ }
-  notifying = false;
+  if (!n.on || !canNotify() || Notification.permission !== 'granted' || quiz) return;
+  const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), t = minutes(n.times[0]);
+  if (m >= t && m - t <= 30) await askWorker(false);
+}
+/* Destekleyen tarayıcıda (kurulu Chrome uygulaması) kapalıyken de dene; zamanlamayı tarayıcı belirler */
+async function syncBackground() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg.periodicSync) return;
+    if (S.notify.on) await reg.periodicSync.register('a1-daily', { minInterval: 60 * 60 * 1000 });
+    else await reg.periodicSync.unregister('a1-daily');
+  } catch (e) { /* izin yoksa sessizce geç */ }
 }
 /* Uygulama kapalıyken de hatırlatma: seçilen saatleri günlük takvim etkinliği olarak dışa aktar */
 function calendarFile(times) {
-  const url = location.protocol === 'https:' ? location.href.split('#')[0] + '#ask' : '';
+  const url = location.protocol === 'https:' ? location.origin + location.pathname + '?mode=review' : '';
   const day = isoDay().replace(/-/g, '');
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   const events = times.map(t => ['BEGIN:VEVENT', `UID:a1-${t.replace(':', '')}@a1kurs`, `DTSTAMP:${stamp}`, `DTSTART:${day}T${t.replace(':', '')}00`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY',
@@ -185,13 +203,12 @@ function settingsExtras() {
         <select id="accent" aria-label="Aksan"><option value="en-US">Amerikan (en-US)</option><option value="en-GB">İngiliz (en-GB)</option></select>
         ${synth && synth.getVoices().length && !hasVoice(S.accent) ? '<p class="mu">Bu cihazda seçtiğin aksanın sesi yok; cihaz ayarlarından ses paketi yükle.</p>' : ''}
         <div class="row voice-only" style="margin-top:8px">${sayBtns('Hello! How are you today?')}</div></div>
-      <div class="card"><h3>Sakin bildirimler</h3>
-        <label><input type="checkbox" id="non" ${n.on ? 'checked' : ''}> Bildirimleri aç</label>
-        ${n.on ? `<p><label>Günde kaç kez? <select id="count">${[1, 2, 3, 4].map(k => `<option ${k === n.times.length ? 'selected' : ''}>${k}</option>`).join('')}</select></label></p>
-          <div class="row">${n.times.map((t, k) => `<input type="time" data-t="${k}" value="${t}" aria-label="${k + 1}. saat">`).join('')}</div>
+      <div class="card"><h3>Sakin bildirim</h3>
+        <label><input type="checkbox" id="non" ${n.on ? 'checked' : ''}> Günde en fazla 1 bildirim</label>
+        ${n.on ? `<p><label>Saat: <input type="time" id="ntime" value="${n.times[0]}"></label></p>
           <button class="wide" id="ntest">Örnek bildirim gönder</button>` : ''}
-        <p class="mu">Bildirimler yalnızca uygulama açık veya arka planda çalışırken gelir. Telefon uygulamayı uyutursa ya da kapatırsan gelmez.</p>
-        ${n.on ? '<button class="wide" id="ics">📅 Bu saatleri takvime ekle (.ics)</button><p class="mu">Uygulama kapalıyken de hatırlatılmak istersen: indirilen dosyayı takvimine aktar. Kaldırmak için takvimden silmen gerekir.</p>' : ''}
+        <p class="mu">Bildirim, uygulama açık veya arka plandayken seçtiğin saatte gelir. Kurulu Chrome uygulamasında kapalıyken de gelebilir, ama saatini tarayıcı belirler ve garanti değildir.</p>
+        ${n.on ? '<button class="wide" id="ics">📅 Bu saati takvime ekle (.ics)</button><p class="mu">Kesin saatte hatırlatma için dosyayı takvimine aktar.</p>' : ''}
       </div>`;
     $('#accent').value = S.accent;
     $('#accent').onchange = e => { S.accent = e.target.value; save(); pickVoice(); draw(); };
@@ -201,18 +218,14 @@ function settingsExtras() {
         if (await Notification.requestPermission() !== 'granted') { toast('Bildirim izni verilmedi. Tarayıcının site izinlerinden açabilirsin.'); return draw(); }
       }
       S.notify.on = e.target.checked;
-      skipPast(); save(); draw();
+      save(); await mirrorForSW(); syncBackground(); draw(); checkNotifications();
     };
     if (!n.on) return;
-    $('#count').onchange = e => {
-      const all = [...n.times, ...['12:30', '18:00', '20:30', '09:30'].filter(t => !n.times.includes(t))];
-      n.times = all.slice(0, +e.target.value); skipPast(); save(); draw();
+    $('#ntime').onchange = async e => {
+      if (!e.target.value) return draw();
+      n.times = [e.target.value]; save(); await mirrorForSW(); toast('Saat kaydedildi.'); checkNotifications();
     };
-    box.querySelectorAll('[data-t]').forEach(i => i.onchange = () => {
-      if (!i.value) return draw();
-      n.times[+i.dataset.t] = i.value; skipPast(); save(); toast('Saat kaydedildi.');
-    });
-    $('#ntest').onclick = () => Notification.permission === 'granted' ? sendNotification().catch(() => toast('Bildirim gösterilemedi.')) : toast('Bildirim izni yok.');
+    $('#ntest').onclick = () => Notification.permission === 'granted' ? askWorker(true).catch(() => toast('Bildirim gösterilemedi.')) : toast('Bildirim izni yok.');
     $('#ics').onclick = () => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([calendarFile(n.times)], { type: 'text/calendar' }));
@@ -223,24 +236,19 @@ function settingsExtras() {
   draw();
   app.insertAdjacentHTML('beforeend', `<p class="mu">Sürüm ${VERSION}</p>`);
 }
-/* Ayar değiştiğinde geçmiş saatler için hemen bildirim yollama */
-function skipPast() {
-  const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
-  S.notify.day = isoDay(now);
-  S.notify.sent = S.notify.times.filter(t => minutes(t) <= m);
-}
-
 function initV2() {
   /* Eski sürümde işaretlenen zor kelimeler bugün tekrar listesine girsin */
   Object.keys(S.hard).forEach(w => { if (!S.srs[w]) S.srs[w] = { box: 0, due: isoDay() }; });
   save();
   applyMode();
   $('#modeBtn').onclick = toggleMode;
+  S.notify.times = [S.notify.times[0] || '19:00'];
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
-    if (!String(e.data?.hash).startsWith('#ask/')) return;
-    if (location.hash === e.data.hash) route(); else location.hash = e.data.hash;
+    if (e.data?.mode !== 'review') return;
+    if (location.hash === '#ask') route(); else location.hash = '#ask';
   });
   setInterval(checkNotifications, 30000);
-  document.addEventListener('visibilitychange', checkNotifications);
-  checkNotifications();
+  document.addEventListener('visibilitychange', () => { mirrorForSW(); checkNotifications(); });
+  mirrorForSW().then(checkNotifications);
+  syncBackground();
 }

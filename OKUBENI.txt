@@ -30,7 +30,12 @@ SÜRÜM 2.0
   arka plandayken gelir. Kapalıyken hatırlatma için Ayarlar'daki takvim
   dosyasını (.ics) takvimine aktar.
 
+ANA SAYFA VE SÖZLÜK
+  Sözlükte olan kelime için internet veya API gerekmez. Yeni bulunan
+  kelime kaydedilir. Sözlük sekmesinden JSON yedek alıp başka cihaza aktar.
+
 GÜNCELLEME
+  GitHub Pages: TÜM dosyaları depoya yükle (yeni: v3.js, examples.js).
   Eski dosyaların üzerine yenilerini kopyala (veya siteye yeniden yükle),
   uygulamayı açıp kapat, sonra tekrar aç. İlerlemen korunur.
 

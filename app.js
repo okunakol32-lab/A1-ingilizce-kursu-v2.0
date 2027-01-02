@@ -13,7 +13,7 @@ const norm = s => s.toLocaleLowerCase('en').replace(/[’']/g, "'").replace(/[.,
 
 /* ---------- Kayıt ---------- */
 const DEFAULTS = { best: {}, seen: { 1: true }, stats: {}, hard: {}, notes: {}, history: [], streak: 0, lastDay: '', theme: '', untimed: false,
-  silent: false, accent: 'en-US', srs: {}, reports: [], notify: { on: false, times: ['19:00'], day: '', sent: [] } };
+  silent: false, accent: 'en-US', srs: {}, fav: {}, daily: null, reports: [], notify: { on: false, times: ['19:00'], day: '', sent: [] } };
 let S = load();
 function load() {
   try { return Object.assign(structuredClone(DEFAULTS), JSON.parse(localStorage.getItem(KEY)) || {}); }
@@ -35,8 +35,7 @@ function markActivity() {
   showStreak();
 }
 function showStreak() {
-  const alive = S.lastDay === dayStr(new Date()) || S.lastDay === yesterday();
-  $('#streak').textContent = '🔥 ' + (alive ? S.streak : 0) + ' gün';
+  drawStatus();
 }
 function applyTheme() {
   const t = S.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -262,7 +261,7 @@ function finishQuiz() {
     </div>
     ${lesson && passed && next ? `<a class="btn pri wide" href="#lesson/${next.id}/0">Sonraki ders: ${esc(next.title)} →</a>` : ''}
     <button class="wide" id="again">Yeniden dene</button>
-    <a class="btn wide" href="#home">Ders haritası</a>`;
+    <a class="btn wide" href="#lessons">Ders haritası</a>`;
   $('#again').onclick = () => startQuiz(lesson ? examQuestions(LESSONS[lesson - 1]) : reviewQuestions(), lesson);
   window.scrollTo(0, 0);
 }
@@ -304,15 +303,16 @@ const wordCard = w => `<div class="card word"><div class="en">${esc(w[0])}</div>
 
 function viewLesson(id, step) {
   const L = LESSONS[id - 1];
-  if (!L || !unlocked(id)) { location.hash = '#home'; return; }
+  if (!L || !unlocked(id)) { location.hash = '#lessons'; return; }
   if (!S.seen[id]) { S.seen[id] = true; save(); }
   app.innerHTML = `<h1>${L.icon} ${esc(L.title)}</h1>
     <div class="steps">${['1 Anlatım', '2 Diyalog', '3 Alıştırma', '4 Sınav'].map((n, i) => `<a href="#lesson/${id}/${i}" class="${i === step ? 'on' : ''}">${n}</a>`).join('')}</div>
     <div id="body"></div>`;
   const body = $('#body');
+  askBox(L);
   const nextBtn = () => `<a class="btn pri wide" href="#lesson/${id}/${step + 1}">Devam →</a>`;
   if (step === 0) {
-    body.innerHTML = L.notes.map(n => `<div class="card"><h3>${n.h}</h3><div>${n.p}</div></div>`).join('') +
+    body.innerHTML = L.notes.map((n, i) => noteCard(L, n, i)).join('') +
       '<h2>Kelimeler ve kalıplar</h2>' + L.words.map(wordCard).join('') +
       `<h2>Ders notlarım</h2><textarea id="note" placeholder="Kendi notunu yaz, otomatik kaydedilir">${esc(S.notes[id] || '')}</textarea>
       <button class="wide" id="prompt">📋 Öğretmen Promptu Kopyala</button>
@@ -378,29 +378,12 @@ function viewReview() {
   app.innerHTML = `<h1>Genel Tekrar / Deneme</h1><div class="card">
     <p>Kapsanan dersler: <b>${ls.map(L => L.id).join(', ')}</b></p>
     <p>Yanlış yaptığın soru: <b>${vals.filter(v => v.wrong > 0).length}</b> · Yavaş cevapladığın: <b>${vals.filter(v => !v.wrong && v.slow).length}</b></p>
-    <p class="mu">${REVIEW_LEN} soruluk deneme. Yanlışlar ve yavaş cevaplananlar öncelikli gelir.</p>
+    <p class="mu"><a href="#report">🎓 Karnem</a></p><p class="mu">${REVIEW_LEN} soruluk deneme. Yanlışlar ve yavaş cevaplananlar öncelikli gelir.</p>
     <button class="pri wide" id="go">Denemeye Başla</button></div>`;
   app.insertAdjacentHTML('beforeend', `<div class="card"><h3>📅 Aralıklı tekrar</h3><p>Bugün bekleyen kelime: <b>${dueWords().length}</b></p>
     <p class="mu">Bildiğin kelimeler giderek seyrek, yanlışların ertesi gün gelir.</p><a class="btn pri wide" href="#ask">Yazılı tekrar yap</a></div>
     <div class="card voice-only"><h3>✍️ Dinle & Yaz</h3><p class="mu">İsteğe bağlı, süresiz mini dikte.</p><a class="btn wide" href="#dictation">Dikteye başla</a></div>`);
   $('#go').onclick = () => startQuiz(reviewQuestions(), 0);
-}
-function viewWords() {
-  let only = false;
-  app.innerHTML = `<h1>Sesli Kelime Defteri</h1><input type="search" id="find" placeholder="İngilizce veya Türkçe ara" aria-label="Kelime ara">
-    <div class="row" style="margin-top:8px"><button id="only" aria-pressed="false">★ Sadece zorlandıklarım</button></div>
-    <p class="mu">Sınavda yanlış yaptığın kelimeler otomatik işaretlenir.</p><div id="list"></div>`;
-  const draw = () => {
-    const f = $('#find').value.toLocaleLowerCase('tr');
-    const html = LESSONS.filter(L => unlocked(L.id)).map(L => {
-      const ws = L.words.filter(w => (!only || S.hard[w[0]]) && (w[0].toLowerCase().includes(f.toLowerCase()) || w[2].toLocaleLowerCase('tr').includes(f)));
-      return ws.length ? `<h2>Ders ${L.id}: ${esc(L.title)}</h2>` + ws.map(wordCard).join('') : '';
-    }).join('');
-    $('#list').innerHTML = html || '<div class="card mu">Burada henüz kelime yok.</div>';
-  };
-  $('#find').oninput = draw;
-  $('#only').onclick = () => { only = !only; $('#only').setAttribute('aria-pressed', only); $('#only').classList.toggle('pri', only); draw(); };
-  draw();
 }
 function viewReport() {
   app.innerHTML = `<h1>Karnem</h1>
@@ -421,9 +404,9 @@ function route() {
   leaveChat();
   if (synth) synth.cancel();
   const [page, a, b] = (location.hash.slice(1) || 'home').split('/');
-  document.querySelectorAll('nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === (page === 'lesson' ? 'home' : page)));
+  document.querySelectorAll('nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === (page === 'lesson' ? 'lessons' : page)));
   if (page === 'lesson') viewLesson(+a, Math.min(3, Math.max(0, +b || 0)));
-  else ({ review: viewReview, words: viewWords, report: viewReport, chat: viewChat, settings: viewSettings, ask: () => viewAsk(a), dictation: () => viewDictation(+a) }[page] || viewHome)();
+  else ({ lessons: viewHome, review: viewReview, words: viewDict, report: viewReport, chat: viewChat, settings: viewSettings, ask: () => viewAsk(a), dictation: () => viewDictation(+a) }[page] || viewStart)();
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
@@ -443,5 +426,7 @@ document.addEventListener('click', e => {
 });
 $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
 window.addEventListener('hashchange', route);
-applyTheme(); showStreak(); initV2(); route();
+/* Bildirim veya takvim bağlantısı: ?mode=review */
+if (new URLSearchParams(location.search).get('mode') === 'review') history.replaceState(null, '', location.pathname + '#ask');
+applyTheme(); showStreak(); initV3(); initV2(); route();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

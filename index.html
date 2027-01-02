@@ -13,22 +13,23 @@
 <body>
 <header>
   <b>🇬🇧 A1 İngilizce</b>
-  <span id="streak" title="Günlük seri"></span>
   <button id="modeBtn">🔊 Sesli</button>
   <button id="themeBtn" aria-label="Temayı değiştir">🌓</button>
+  <a class="btn" href="#settings" aria-label="Ayarlar">⚙️</a>
 </header>
 <main id="app"><noscript>Bu uygulama için JavaScript gerekli.</noscript></main>
-<nav>
-  <a href="#home" data-tab="home"><span>🗺️</span>Dersler</a>
+<nav aria-label="Ana menü">
+  <a href="#home" data-tab="home"><span>🏠</span>Ana Sayfa</a>
+  <a href="#lessons" data-tab="lessons"><span>🗺️</span>Dersler</a>
+  <a href="#words" data-tab="words"><span>📒</span>Sözlük</a>
   <a href="#chat" data-tab="chat"><span>💬</span>Öğretmen</a>
   <a href="#review" data-tab="review"><span>🔁</span>Tekrar</a>
-  <a href="#words" data-tab="words"><span>📒</span>Defter</a>
-  <a href="#report" data-tab="report"><span>🎓</span>Karne</a>
-  <a href="#settings" data-tab="settings"><span>⚙️</span>Ayarlar</a>
 </nav>
 <div id="toast" role="status"></div>
 <script src="lessons.js"></script>
+<script src="examples.js"></script>
 <script src="v2.js"></script>
+<script src="v3.js"></script>
 <script src="chat.js"></script>
 <script src="app.js"></script>
 </body>

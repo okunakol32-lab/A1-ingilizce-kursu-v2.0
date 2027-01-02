@@ -69,3 +69,14 @@ select,input[type=time]{font:inherit;padding:9px;border-radius:10px;border:1px s
 .silent-only,.voice-off{display:none}
 body.silent .silent-only,body.silent .voice-off{display:block}
 body.silent .voice-only,body.silent [data-say]{display:none!important}
+header a.btn{padding:8px 10px}
+nav{box-shadow:0 -4px 16px rgba(0,0,0,.08);justify-content:center}
+nav a{min-height:56px;max-width:136px;font-size:11.5px;white-space:nowrap}
+nav a.on span{background:var(--soft);border-radius:14px;width:52px;margin:0 auto}
+.example{border-left:3px solid var(--ac);padding:4px 0 4px 10px;margin-top:10px}
+.example .row{margin-top:6px}
+#daily>.mu{margin-top:14px;font-weight:700}
+.row>a.sp{text-align:center}
+summary{cursor:pointer;min-height:32px}
+details textarea{margin-top:10px}
+.answer .fb,.err{white-space:pre-wrap;overflow-wrap:anywhere}

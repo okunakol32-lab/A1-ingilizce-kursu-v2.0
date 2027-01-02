@@ -59,7 +59,7 @@ const LESSONS = [
   id: 2, icon: '🔢', title: 'Sayılar, Yaş & Nereli', desc: '1–20, yaşını ve ülkeni söylemek',
   notes: [
     { h: 'Sayıların mantığı', p: '1–12 ayrı kelimelerdir, ezberlenir. 13–19 çoğunlukla <b>-teen</b> ile biter: four → four<b>teen</b>. Dikkat: <b>thirteen</b> ve <b>fifteen</b> biraz değişir. 20 = <b>twenty</b>.' },
-    { h: 'Yaş söyleme', p: 'İngilizcede yaş “sahip olunmaz”, <b>olunur</b>: <b>I am 20 years old.</b> “I have 20 years” demek yanlıştır. Soru: <b>How old are you?</b>' },
+    { h: 'Yaş söyleme', p: 'İngilizcede yaş “sahip olunmaz”, <em>olunur</em>: <b>I am 20 years old.</b> “I have 20 years” demek yanlıştır. Soru: <b>How old are you?</b>' },
     { h: 'Nerelisin?', p: '<b>Where are you from?</b> → <b>I am from Turkey.</b> Ülke adları büyük harfle yazılır. Milliyet için: <b>I am Turkish.</b>' }
   ],
   words: [
@@ -212,7 +212,7 @@ const LESSONS = [
   id: 5, icon: '👨‍👩‍👧', title: 'Aile, Renkler & Sıfatlar', desc: 'Aileni ve eşyaları tarif etmek',
   notes: [
     { h: 'İyelik', p: '<b>my</b> benim · <b>your</b> senin · <b>his</b> onun (erkek) · <b>her</b> onun (kadın) · <b>our</b> bizim · <b>their</b> onların' },
-    { h: 'Sıfatın yeri', p: 'Sıfat isimden <b>önce</b> gelir: <b>a red car</b>. Veya am/is/are’dan sonra gelir: <b>The car is red.</b>' },
+    { h: 'Sıfatın yeri', p: 'Sıfat isimden <em>önce</em> gelir: <b>a red car</b>. Veya am/is/are’dan sonra gelir: <b>The car is red.</b>' },
     { h: 'Sıfat çoğul olmaz', p: '<b>two big dogs</b> doğrudur; “bigs” denmez. a/an sıfatın sesine göre seçilir: <b>an old house, a big apple</b>.' }
   ],
   words: [
@@ -315,3 +315,8 @@ const LESSONS = [
   ]
 }
 ];
+
+/* Anlatım örnekleri: her not başlığına göre */
+const NOTE_EXAMPLES = {"Selam verme": [["Good morning, Anna.", "Günaydın Anna."]], "Adını söyleme": [["I am Ece.", "Ben Ece."]], "Hal hatır": [["How are you, Ali?", "Nasılsın Ali?"]], "Sayıların mantığı": [["I have fourteen books.", "On dört kitabım var."]], "Yaş söyleme": [["How old are you?", "Kaç yaşındasın?"]], "Nerelisin?": [["I am from Turkey. I am Turkish.", "Türkiyeliyim. Türküm."]], "Zamirler": [["He is Ali and she is Ece.", "O Ali, o da Ece."]], "am / is / are": [["We are students.", "Biz öğrenciyiz."]], "Olumsuz ve soru": [["Is she at home?", "O evde mi?"]], "a mı, an mı?": [["This is a book and that is an apple.", "Bu bir kitap, şu da bir elma."]], "this / that": [["This is my pen. That is your pen.", "Bu benim kalemim. Şu senin kalemin."]], "Soru sorma": [["Is this a key? Yes, it is.", "Bu bir anahtar mı? Evet."]], "İyelik": [["This is her bag.", "Bu onun çantası."]], "Sıfatın yeri": [["I have a blue pen.", "Mavi bir kalemim var."]], "Sıfat çoğul olmaz": [["They are two small dogs.", "Onlar iki küçük köpek."]], "Geniş zaman": [["He gets up at six.", "O altıda kalkar."]], "Saatler": [["It is half past nine.", "Saat dokuz buçuk."]]};
+LESSONS.forEach(L => L.notes.forEach(n => { n.ex = NOTE_EXAMPLES[n.h] || []; }));
+LESSONS[5].notes[1].ex = [['Does he work? No, he doesn’t.', 'O çalışıyor mu? Hayır.']];
