@@ -89,7 +89,7 @@ const arr = items => ({ type: 'ARRAY', items });
 
 /* Ortak istek. 503, 429 veya 404 gelirse sıradaki model denenir. */
 async function geminiText(system, contents, schema) {
-  const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+  const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash'];
   const key = String(gem().key || '').trim();
   if (!key) throw new Error('API anahtarı boş. Ayarlar’dan Gemini API anahtarını kaydet.');
   if (isLoading) throw new Error('Önceki cevap bekleniyor, bittiğinde tekrar dene.');
