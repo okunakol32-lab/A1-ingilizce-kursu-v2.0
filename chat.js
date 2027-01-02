@@ -87,43 +87,63 @@ const STR = { type: 'STRING' };
 const obj = props => ({ type: 'OBJECT', properties: props, required: Object.keys(props) });
 const arr = items => ({ type: 'ARRAY', items });
 
-/* Ortak istek. 503, 429 veya 404 gelirse sıradaki model denenir. */
+/* Ortak istek. 503, 429, 404 veya zaman aşımında sıradaki model denenir. */
 async function geminiText(system, contents, schema) {
-  const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash'];
+  const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.0-flash'];
   const key = String(gem().key || '').trim();
   if (!key) throw new Error('API anahtarı boş. Ayarlar’dan Gemini API anahtarını kaydet.');
   if (isLoading) throw new Error('Önceki cevap bekleniyor, bittiğinde tekrar dene.');
   setLoading(true);
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 30000);
   const failed = [];
   try {
     for (const model of MODELS) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', signal: ctrl.signal,
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, ...(schema ? { generationConfig: { responseMimeType: 'application/json', responseSchema: schema } } : {}) })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const msg = data.error?.message || res.statusText || '(ayrıntı yok)';
-        console.error('Gemini hatası', { model, status: res.status, message: msg });
-        if ([503, 429, 404].includes(res.status)) { failed.push(`${model}: ${res.status}`); continue; }
-        throw new Error(apiError(res.status, `${model}: HTTP ${res.status} · ${msg}`));
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents,
+            ...(schema ? { generationConfig: { responseMimeType: 'application/json', responseSchema: schema } } : {})
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.error?.message || res.statusText || '(ayrıntı yok)';
+          console.error('Gemini hatası', { model, status: res.status, message: msg });
+          if ([503, 429, 404].includes(res.status)) {
+            failed.push(`${model}: ${res.status}`);
+            continue;
+          }
+          throw new Error(apiError(res.status, `${model}: HTTP ${res.status} · ${msg}`));
+        }
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        const out = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
+        if (!out) {
+          throw new Error(`${model}: HTTP ${res.status} · Boş cevap (${data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || 'neden belirtilmedi'}).`);
+        }
+        return out;
+      } catch (e) {
+        if (e.name === 'AbortError') {
+          failed.push(`${model}: 15sn zaman aşımı`);
+          continue;
+        }
+        throw e;
+      } finally {
+        clearTimeout(t);
       }
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      const out = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
-      if (!out) throw new Error(`${model}: HTTP ${res.status} · Boş cevap (${data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || 'neden belirtilmedi'}).`);
-      return out;
     }
     throw new Error(`Hiçbir model yanıt vermedi → ${failed.join(' | ')}`);
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error(['Zaman aşımı (30 sn)', ...failed].join(' | '));
     if (e instanceof TypeError) throw new Error(`Bağlantı kurulamadı (HTTP yanıtı yok): ${e.message}`);
     throw e;
-  } finally { clearTimeout(t); setLoading(false); }
+  } finally {
+    setLoading(false);
+  }
 }
-async function geminiJson(system, contents, schema) {
   const text = await geminiText(system, contents, schema);
   let out = null;
   try { out = JSON.parse(text); } catch (e) { /* düz metin */ }
